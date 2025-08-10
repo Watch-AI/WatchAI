@@ -41,7 +41,7 @@ def main():
     train_transform = T.Compose(
         [
             *test_transform.transforms[:2],
-            T.RGB,
+            T.RGB(),
             np.array,
             lambda img, c=A.Compose(albumentation): c(image=img)["image"],
             T.ToTensor(),
@@ -102,8 +102,10 @@ def main():
         accuracy_calculator=AccuracyCalculator(exclude=("AMI", "NMI")),
         end_of_testing_hook=hooks.end_of_testing_hook,
     )
-    dataset_dict = {"val": val_dataset}
-    end_of_epoch_hook = hooks.end_of_epoch_hook(tester, dataset_dict, model_folder)
+    dataset_dict = {"train": train_dataset, "val": val_dataset}
+    end_of_epoch_hook = hooks.end_of_epoch_hook(
+        tester, dataset_dict, model_folder, splits_to_eval=[("val", ["train"])]
+    )
     trainer = MetricLossOnly(
         models,
         optimizers,

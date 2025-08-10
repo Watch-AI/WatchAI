@@ -30,20 +30,23 @@ class WatchSet(BaseDataset):
         log.info("Generating split: %s.", self.split)
 
         df = get_dataset_table(self.root)
+        bids = df.groupby(["brand"]).ngroup()
+        mids = df.groupby(["brand", "model"]).ngroup()
 
-        def _set_path_labels(_df: pd.DataFrame):
+        def _set_path_labels(cond):
+            _df: pd.DataFrame = df[cond].reset_index(drop=True)
             self.paths = _df["path"].tolist()
-            bids = _df.groupby(["brand"]).ngroup().tolist()
-            mids = _df.groupby(["brand", "model"]).ngroup().tolist()
-            self.labels = np.array(list(zip(bids, mids)))
+            self.labels = np.array(list(zip(bids[cond].tolist(), mids[cond].tolist())))
 
         match self.split:
             case "train":
-                train_df = df[df["cate"] == CATE.categories[0]].reset_index(drop=True)
-                _set_path_labels(train_df)
+                _set_path_labels(df["cate"] == CATE.categories[0])
             case "test":
-                test_df = df[df["cate"] == CATE.categories[1]].reset_index(drop=True)
-                _set_path_labels(test_df)
+                _set_path_labels(df["cate"] == CATE.categories[1])
+                unseen = set(self.labels[:, 1]) - set(mids[df["cate"] == CATE.categories[0]])
+                valid = ~np.isin(self.labels[:, 1], list(unseen))
+                self.labels = self.labels[valid]
+                self.paths = [p for p, c in zip(self.paths, valid) if c]
             case "train+test":
                 _set_path_labels(df)
             case _:
