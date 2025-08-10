@@ -1,6 +1,5 @@
-import os
 import subprocess as sp
-from datetime import datetime, time, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING
 
 import torch
@@ -12,8 +11,9 @@ if TYPE_CHECKING:
 
 TZ = timezone(timedelta(hours=8))
 
+
 def get_timestamp():
-    return datetime.now(TZ).strftime("%Y%m%d-%H%M%S")
+    return datetime.now(TZ).strftime("%Y%m%d%H%M%S")
 
 
 def save_model(model, save_path):
@@ -48,7 +48,7 @@ def git_sha(mark_dirty: bool = True):
 
     dirty = sp.call(["git", "diff-index", "--quiet", "HEAD", "--"]) != 0
     if dirty:
-        return f'{sha}-dirty'
+        return f"{sha}-dirty"
     return sha
 
 

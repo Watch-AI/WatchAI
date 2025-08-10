@@ -1,12 +1,13 @@
 [project]
 name = "watchai"
-version = "0.1.0"
+version = "0.1.1"
 description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "pytorch-metric-learning >= 0.9.90",
     "pillow",
+    "pandas", 
     "torch >= 2.1.0",
     "albumentations",
     "torchvision",
@@ -19,7 +20,7 @@ dependencies = [
 logging = ["record-keeper", "tensorboard"]
 
 [dependency-groups]
-dev = ["pandas", "ruff", "seaborn"]
+dev = ["ruff", "seaborn", "pre-commit"]
 
 [tool.uv.sources]
 torch = [
