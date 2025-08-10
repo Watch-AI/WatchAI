@@ -1,5 +1,6 @@
 import logging
 from collections import defaultdict
+from functools import lru_cache
 from os import PathLike, scandir
 from pathlib import Path
 
@@ -29,8 +30,6 @@ class WatchSet(BaseDataset):
         log.info("Generating split: %s.", self.split)
 
         df = get_dataset_table(self.root)
-        train_df = df[df["cate"] == "主图"].reset_index(drop=True)
-        test_df = df[df["cate"] == "官方图"].reset_index(drop=True)
 
         def _set_path_labels(_df: pd.DataFrame):
             self.paths = _df["path"].tolist()
@@ -40,8 +39,10 @@ class WatchSet(BaseDataset):
 
         match self.split:
             case "train":
+                train_df = df[df["cate"] == CATE.categories[0]].reset_index(drop=True)
                 _set_path_labels(train_df)
             case "test":
+                test_df = df[df["cate"] == CATE.categories[1]].reset_index(drop=True)
                 _set_path_labels(test_df)
             case "train+test":
                 _set_path_labels(df)
@@ -49,10 +50,13 @@ class WatchSet(BaseDataset):
                 raise ValueError(f"Unknown split: {self.split}")
 
         log.info(
-            "Loaded %d images with %d ways.", len(self.paths), len(set(self.labels[:, 1].tolist()))
+            "Loaded %d images with %d ways.",
+            len(self.paths),
+            len(set(self.labels[:, 1].tolist())),
         )
 
 
+@lru_cache(maxsize=1)
 def get_dataset_table(root: str | PathLike) -> "pd.DataFrame":
     """
     Returns a DataFrame containing the paths and labels of the Watch dataset.
@@ -79,7 +83,8 @@ def get_dataset_table(root: str | PathLike) -> "pd.DataFrame":
                     cate_dir = next(model.glob(f"{cate}*"), None)
                     if cate_dir is None:
                         log.debug(f"{model / cate} does not exist, skipping.")
-                        continue
+                        break  # 没有主图直接跳过，不想跳过就建一个文件或空文件夹
+
                     if not cate_dir.is_dir():
                         log.debug(f"{cate_dir} does not exist, skipping.")
                         continue
