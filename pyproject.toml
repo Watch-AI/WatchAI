@@ -1,6 +1,6 @@
 [project]
 name = "watchai"
-version = "0.1.1"
+version = "0.1.2"
 description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -20,7 +20,7 @@ dependencies = [
 logging = ["record-keeper", "tensorboard"]
 
 [dependency-groups]
-dev = ["ruff", "seaborn", "pre-commit"]
+dev = ["ruff", "seaborn", "pre-commit", "pytest"]
 
 [tool.uv.sources]
 torch = [

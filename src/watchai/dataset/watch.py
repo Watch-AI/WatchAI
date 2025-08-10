@@ -32,6 +32,7 @@ class WatchSet(BaseDataset):
         df = get_dataset_table(self.root)
         bids = df.groupby(["brand"]).ngroup()
         mids = df.groupby(["brand", "model"]).ngroup()
+        self.num_classes = (bids.max() + 1, mids.max() + 1)
 
         def _set_path_labels(cond):
             _df: pd.DataFrame = df[cond].reset_index(drop=True)
@@ -43,12 +44,14 @@ class WatchSet(BaseDataset):
                 _set_path_labels(df["cate"] == CATE.categories[0])
             case "test":
                 _set_path_labels(df["cate"] == CATE.categories[1])
-                unseen = set(self.labels[:, 1]) - set(mids[df["cate"] == CATE.categories[0]])
+                unseen = set(self.labels[:, 1]) - set(
+                    mids[df["cate"] == CATE.categories[0]]
+                )
                 valid = ~np.isin(self.labels[:, 1], list(unseen))
                 self.labels = self.labels[valid]
                 self.paths = [p for p, c in zip(self.paths, valid) if c]
             case "train+test":
-                _set_path_labels(df)
+                _set_path_labels(slice(None))
             case _:
                 raise ValueError(f"Unknown split: {self.split}")
 

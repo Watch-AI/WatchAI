@@ -1,4 +1,5 @@
 from pathlib import Path
+
 import albumentations as A
 import numpy as np
 import pytorch_metric_learning.utils.logging_presets as LP
@@ -57,7 +58,6 @@ def main():
     val_dataset = WatchSet(
         root=config.data_root, download=False, transform=test_transform, split="test"
     )
-    labels = train_dataset.labels
     sampler = None
     # HierarchicalSampler(
     #     labels,
@@ -76,7 +76,7 @@ def main():
 
     # -------------------- 损失函数 --------------------
     arcface_loss = ArcFaceLoss(
-        num_classes=len(set(labels[:, 1].tolist())), embedding_size=config.emb_dim
+        num_classes=train_dataset.num_classes[1], embedding_size=config.emb_dim
     ).to(config.device)
 
     # triplet_loss = TripletMarginLoss(margin=0.1).to(config.device)
