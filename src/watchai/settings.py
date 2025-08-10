@@ -2,7 +2,7 @@ from pathlib import Path
 
 import torch
 from pydantic import DirectoryPath, Field
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 # -------------------- 配置 --------------------
@@ -20,6 +20,12 @@ class DataloadConfig(BaseSettings):
 
 
 class Config(BaseSettings):
+    model_config = SettingsConfigDict(
+        cli_parse_args=True,
+        cli_use_class_docs_for_groups=True,
+        env_prefix="WATCHAI_",
+    )
+
     model_name: str = "swin_tiny_patch4_window7_224"
     emb_dim: int = 512
     train_loader: DataloadConfig = Field(default_factory=DataloadConfig)
