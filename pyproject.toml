@@ -1,0 +1,47 @@
+[project]
+name = "watchai"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "pytorch-metric-learning >= 0.9.90",
+    "pillow",
+    "torch >= 2.1.0",
+    "albumentations",
+    "torchvision",
+    "timm",
+    "pydantic-settings",
+    "faiss-gpu-cu12",
+]
+
+[project.optional-dependencies]
+logging = ["record-keeper", "tensorboard"]
+
+[dependency-groups]
+dev = ["pandas", "ruff", "seaborn"]
+
+[tool.uv.sources]
+torch = [
+  { index = "pytorch-cpu", marker = "sys_platform != 'linux'" },
+  { index = "pytorch-cu126", marker = "sys_platform == 'linux'" },
+]
+torchvision = [
+  { index = "pytorch-cpu", marker = "sys_platform != 'linux'" },
+  { index = "pytorch-cu126", marker = "sys_platform == 'linux'" },
+]
+
+[[tool.uv.index]]
+name = "Tuna"
+url = "https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple"
+default = true
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true

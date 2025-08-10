@@ -1,0 +1,33 @@
+from pathlib import Path
+
+import torch
+from pydantic import DirectoryPath, Field
+from pydantic_settings import BaseSettings
+
+
+# -------------------- 配置 --------------------
+class PerspectiveConfig(BaseSettings):
+    degrees: float = 0.0
+    translate: float = 0.1
+    scale: float = 0.5
+    shear: float = 0.0
+    perspective: float = 0.0
+
+
+class DataloadConfig(BaseSettings):
+    batch_size: int = 128
+    num_workers: int = 4
+
+
+class Config(BaseSettings):
+    model_name: str = "swin_tiny_patch4_window7_224"
+    emb_dim: int = 512
+    train_loader: DataloadConfig = Field(default_factory=DataloadConfig)
+    test_loader: DataloadConfig = Field(default_factory=DataloadConfig)
+    device: str = "cuda" if torch.cuda.is_available() else "cpu"
+    lr: float = 1e-4
+    epochs: int = 200
+    log_interval: int = 10
+    log_dir: Path = Path("runs")
+    data_root: DirectoryPath = Path("data/raw")
+    perspective: PerspectiveConfig = Field(default_factory=PerspectiveConfig)
