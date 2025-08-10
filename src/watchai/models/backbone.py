@@ -3,6 +3,8 @@ import torch
 import torch.nn as nn
 from timm.data.config import resolve_data_config
 from timm.data.transforms_factory import create_transform
+from torchvision.transforms.transforms import Compose as ComposeV1
+from torchvision.transforms.v2 import RGB, Compose
 
 
 class SwinEmbedder(nn.Module):
@@ -27,7 +29,7 @@ class SwinEmbedder(nn.Module):
         )
 
         if callable(f := getattr(self.backbone, "reset_classifier", None)):
-            f(0)    # remove classifier
+            f(0)  # remove classifier
 
         # 本地加载权重
         # if checkpoint_path:
@@ -54,7 +56,8 @@ class SwinEmbedder(nn.Module):
         # print("Backbone output shape:", x.shape)   # 应该是 [B, num_features]
         return x
 
-    def desired_transform(self):
-        return create_transform(
-            **resolve_data_config(self.backbone.pretrained_cfg)
-        )
+    def desired_transform(self) -> Compose:
+        T = create_transform(**resolve_data_config(self.backbone.pretrained_cfg))
+        assert isinstance(T, ComposeV1)
+        # since some images are L mode, we'd better add a ToRGB transform
+        return Compose([*T.transforms[:-1], RGB(), T.transforms[-1]])

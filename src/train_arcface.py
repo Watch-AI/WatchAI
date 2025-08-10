@@ -43,9 +43,8 @@ albumentation = [
 test_transform = model.desired_transform()
 train_transform = T.Compose(
     [
-        T.Resize(224),
-        T.CenterCrop(224),
-        lambda img: img.convert("RGB"),
+        *test_transform.transforms[:2],
+        T.RGB,
         np.array,
         lambda img, c=A.Compose(albumentation): c(image=img)["image"],
         T.ToTensor(),
