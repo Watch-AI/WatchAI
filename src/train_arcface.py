@@ -72,6 +72,7 @@ def main():
     log_root = config.log_dir / make_exp_name()
     record_keeper, _, _ = LP.get_record_keeper(log_root / "record", log_root)
     hooks = LP.get_hook_container(record_keeper)
+    assert isinstance(hooks, LP.HookContainer)
     model_folder = log_root / "checkpoints"
 
     # -------------------- 损失函数 --------------------
@@ -120,7 +121,7 @@ def main():
         end_of_iteration_hook=hooks.end_of_iteration_hook,
         end_of_epoch_hook=end_of_epoch_hook,
     )
-    trainer.train()
+    trainer.train(num_epochs=config.epochs)
     print("🎯 训练完成！")
 
 
