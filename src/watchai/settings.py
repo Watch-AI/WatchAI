@@ -27,12 +27,12 @@ class Config(BaseSettings):
     )
 
     model_name: str = "swin_tiny_patch4_window7_224"
-    emb_dim: int = 512
+    emb_dim: int = 256
     train_loader: DataloadConfig = Field(default_factory=DataloadConfig)
     test_loader: DataloadConfig = Field(default_factory=DataloadConfig)
     device: str = "cuda" if torch.cuda.is_available() else "cpu"
     lr: float = 1e-4
-    epochs: int = 200
+    epochs: int = 20
     log_interval: int = 10
     log_dir: Path = Path("runs")
     data_root: DirectoryPath = Path("data/raw")

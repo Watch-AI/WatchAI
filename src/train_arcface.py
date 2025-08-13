@@ -1,15 +1,18 @@
 from pathlib import Path
 
 import albumentations as A
+import faiss
 import numpy as np
 import pytorch_metric_learning.utils.logging_presets as LP
 import torch
 import torch.nn as nn
+from pytorch_metric_learning.distances import LpDistance
 from pytorch_metric_learning.losses import ArcFaceLoss, TripletMarginLoss
 from pytorch_metric_learning.samplers import HierarchicalSampler
 from pytorch_metric_learning.testers import WithSameParentLabelTester
 from pytorch_metric_learning.trainers import MetricLossOnly
 from pytorch_metric_learning.utils.accuracy_calculator import AccuracyCalculator
+from pytorch_metric_learning.utils.inference import CustomKNN
 from torchvision.transforms import v2 as T
 
 from watchai.dataset import WatchSet
@@ -100,7 +103,14 @@ def main():
         dataloader_num_workers=config.test_loader.num_workers,
         data_device=config.device,
         label_hierarchy_level=0,
-        accuracy_calculator=AccuracyCalculator(exclude=("AMI", "NMI")),
+        accuracy_calculator=AccuracyCalculator(
+            k="max_bin_count",
+            exclude=("AMI", "NMI"),
+            knn_func=CustomKNN(
+                distance=LpDistance(),
+                batch_size=config.test_loader.batch_size,
+            ),
+        ),
         end_of_testing_hook=hooks.end_of_testing_hook,
     )
     dataset_dict = {"train": train_dataset, "val": val_dataset}
