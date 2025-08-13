@@ -37,17 +37,18 @@ class WatchSet(BaseDataset):
         def _set_path_labels(cond):
             _df: pd.DataFrame = df[cond].reset_index(drop=True)
             self.paths = _df["path"].tolist()
-            self.labels = np.array(list(zip(bids[cond].tolist(), mids[cond].tolist())))
+            # fine-grained to coarse
+            self.labels = np.array(list(zip(mids[cond].tolist(), bids[cond].tolist())))
 
         match self.split:
             case "train":
                 _set_path_labels(df["cate"] == CATE.categories[0])
             case "test":
                 _set_path_labels(df["cate"] == CATE.categories[1])
-                unseen = set(self.labels[:, 1]) - set(
+                unseen = set(self.labels[:, 0]) - set(
                     mids[df["cate"] == CATE.categories[0]]
                 )
-                valid = ~np.isin(self.labels[:, 1], list(unseen))
+                valid = ~np.isin(self.labels[:, 0], list(unseen))
                 self.labels = self.labels[valid]
                 self.paths = [p for p, c in zip(self.paths, valid) if c]
             case "train+test":
@@ -58,7 +59,7 @@ class WatchSet(BaseDataset):
         log.info(
             "Loaded %d images with %d ways.",
             len(self.paths),
-            len(set(self.labels[:, 1].tolist())),
+            len(set(self.labels[:, 0].tolist())),
         )
 
 

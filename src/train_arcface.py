@@ -1,7 +1,6 @@
 from pathlib import Path
 
 import albumentations as A
-import faiss
 import numpy as np
 import pytorch_metric_learning.utils.logging_presets as LP
 import torch
@@ -126,8 +125,8 @@ def main():
         data_device=config.device,
         sampler=sampler,
         # freeze_trunk_batchnorm=True,
-        dataloader_num_workers=0,
-        label_hierarchy_level=1,
+        dataloader_num_workers=config.train_loader.num_workers,
+        label_hierarchy_level=0,
         end_of_iteration_hook=hooks.end_of_iteration_hook,
         end_of_epoch_hook=end_of_epoch_hook,
     )
