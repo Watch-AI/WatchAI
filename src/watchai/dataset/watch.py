@@ -30,9 +30,9 @@ class WatchSet(BaseDataset):
         log.info("Generating split: %s.", self.split)
 
         df = get_dataset_table(self.root)
-        bids = df.groupby(["brand"]).ngroup()
         mids = df.groupby(["brand", "model"]).ngroup()
-        self.num_classes = (bids.max() + 1, mids.max() + 1)
+        bids = df.groupby(["brand"]).ngroup()
+        self.num_classes = (mids.max() + 1, bids.max() + 1)
 
         def _set_path_labels(cond):
             _df: pd.DataFrame = df[cond].reset_index(drop=True)

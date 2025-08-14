@@ -9,7 +9,7 @@ import seaborn as sns
 
 from watchai.dataset import WatchSet
 
-dataset = WatchSet("data/raw", "train+test")
+dataset = WatchSet("data/raw", "test")
 dataset.generate_split()
 
 with ThreadPoolExecutor() as p:

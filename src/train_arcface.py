@@ -5,14 +5,12 @@ import numpy as np
 import pytorch_metric_learning.utils.logging_presets as LP
 import torch
 import torch.nn as nn
-from pytorch_metric_learning.distances import LpDistance
-from pytorch_metric_learning.losses import ArcFaceLoss, TripletMarginLoss
-from pytorch_metric_learning.samplers import HierarchicalSampler
+from pytorch_metric_learning import losses, distances, miners
 from pytorch_metric_learning.testers import WithSameParentLabelTester
-from pytorch_metric_learning.trainers import MetricLossOnly
 from pytorch_metric_learning.utils.accuracy_calculator import AccuracyCalculator
 from pytorch_metric_learning.utils.inference import CustomKNN
 from torchvision.transforms import v2 as T
+from watchai.utils.trainer import HierchicalMetricLossOnly
 
 from watchai.dataset import WatchSet
 from watchai.dataset.transforms import RandomPerspective
@@ -78,12 +76,17 @@ def main():
     model_folder = log_root / "checkpoints"
 
     # -------------------- 损失函数 --------------------
-    arcface_loss = ArcFaceLoss(
+    # coarse loss
+    arcface_loss = losses.ArcFaceLoss(
         num_classes=train_dataset.num_classes[1], embedding_size=config.emb_dim
     ).to(config.device)
+    setattr(arcface_loss, "label_hierarchy_level", 1)
 
-    # triplet_loss = TripletMarginLoss(margin=0.1).to(config.device)
-    loss_funcs = dict(metric_loss=arcface_loss)
+    # fine-grained loss
+    circle_loss = losses.CircleLoss().to(config.device)
+    setattr(arcface_loss, "label_hierarchy_level", 0)
+
+    loss_funcs = dict(arcface_loss=arcface_loss, circle_loss=circle_loss)
 
     trunk_optimizer = torch.optim.Adam(model.backbone.parameters(), lr=config.lr)
     embed_optimizer = torch.optim.Adam(model.embedding.parameters(), lr=config.lr)
@@ -106,7 +109,7 @@ def main():
             k="max_bin_count",
             exclude=("AMI", "NMI"),
             knn_func=CustomKNN(
-                distance=LpDistance(),
+                distance=distances.LpDistance(),
                 batch_size=config.test_loader.batch_size,
             ),
         ),
@@ -116,7 +119,7 @@ def main():
     end_of_epoch_hook = hooks.end_of_epoch_hook(
         tester, dataset_dict, model_folder, splits_to_eval=[("val", ["train"])]
     )
-    trainer = MetricLossOnly(
+    trainer = HierchicalMetricLossOnly(
         models,
         optimizers,
         config.train_loader.batch_size,
@@ -126,7 +129,8 @@ def main():
         sampler=sampler,
         # freeze_trunk_batchnorm=True,
         dataloader_num_workers=config.train_loader.num_workers,
-        label_hierarchy_level=0,
+        loss_weights=dict(arcface_loss=0.5, circle_loss=0.5),
+        loss_hierarchy_level=dict(arcface_loss=1, circle_loss=0),
         end_of_iteration_hook=hooks.end_of_iteration_hook,
         end_of_epoch_hook=end_of_epoch_hook,
     )
