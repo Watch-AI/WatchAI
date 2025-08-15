@@ -1,4 +1,5 @@
 from pytorch_metric_learning.trainers import MetricLossOnly
+
 from watchai.utils.loss import LossGroup
 
 

@@ -5,18 +5,19 @@ import numpy as np
 import pytorch_metric_learning.utils.logging_presets as LP
 import torch
 import torch.nn as nn
-from pytorch_metric_learning import losses, distances, miners
+from pytorch_metric_learning import distances, losses, miners
 from pytorch_metric_learning.testers import WithSameParentLabelTester
 from pytorch_metric_learning.utils.accuracy_calculator import AccuracyCalculator
 from pytorch_metric_learning.utils.inference import CustomKNN
+from torch.optim.lr_scheduler import CosineAnnealingLR
 from torchvision.transforms import v2 as T
-from watchai.utils.trainer import HierchicalMetricLossOnly
 
 from watchai.dataset import WatchSet
 from watchai.dataset.transforms import RandomPerspective
 from watchai.models.backbone import SwinEmbedder
 from watchai.settings import Config
 from watchai.utils.train_utils import count_parameters, make_exp_name, print_train_info
+from watchai.utils.trainer import HierchicalMetricLossOnly
 
 
 def main():
@@ -88,14 +89,20 @@ def main():
 
     loss_funcs = dict(arcface_loss=arcface_loss, circle_loss=circle_loss)
 
-    trunk_optimizer = torch.optim.Adam(model.backbone.parameters(), lr=config.lr)
-    embed_optimizer = torch.optim.Adam(model.embedding.parameters(), lr=config.lr)
+    trunk_optimizer = torch.optim.Adam(model.backbone.parameters(), lr=0.1 * config.lr, weight_decay=config.weight_decay)
+    embed_optimizer = torch.optim.Adam(model.embedding.parameters(), lr=config.lr, weight_decay=config.weight_decay)
+    loss_optimizer = torch.optim.Adam(arcface_loss.parameters(), lr=config.lr)
 
     models = {"trunk": model.backbone, "embedder": model.embedding}
     # models = {"trunk": model}
     optimizers = {
         "trunk_optimizer": trunk_optimizer,
         "embedder_optimizer": embed_optimizer,
+        "metric_loss_optimizer": loss_optimizer,
+    }
+    schedulers = {
+        "trunk_scheduler_by_epoch": CosineAnnealingLR(trunk_optimizer, config.epochs, 0.01 * config.lr),
+        "embedder_scheduler_by_epoch": CosineAnnealingLR(embed_optimizer, config.epochs, 0.01 * config.lr),
     }
     # optimizers = {"trunk_optimizer": optimizer}
 
@@ -109,7 +116,7 @@ def main():
             k="max_bin_count",
             exclude=("AMI", "NMI"),
             knn_func=CustomKNN(
-                distance=distances.LpDistance(),
+                distance=distances.CosineSimilarity(),
                 batch_size=config.test_loader.batch_size,
             ),
         ),
@@ -127,9 +134,10 @@ def main():
         train_dataset,
         data_device=config.device,
         sampler=sampler,
+        lr_schedulers=schedulers,
+        # freeze_these=("trunk",),
         # freeze_trunk_batchnorm=True,
         dataloader_num_workers=config.train_loader.num_workers,
-        loss_weights=dict(arcface_loss=0.5, circle_loss=0.5),
         loss_hierarchy_level=dict(arcface_loss=1, circle_loss=0),
         end_of_iteration_hook=hooks.end_of_iteration_hook,
         end_of_epoch_hook=end_of_epoch_hook,

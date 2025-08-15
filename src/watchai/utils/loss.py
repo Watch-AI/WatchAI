@@ -1,5 +1,6 @@
 import torch.nn as nn
 
+
 class LossGroup(nn.Module):
     def __init__(
         self, losses: dict[str, nn.Module], weight: dict[str, float] | None = None

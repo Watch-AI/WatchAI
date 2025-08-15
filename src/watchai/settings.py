@@ -32,6 +32,7 @@ class Config(BaseSettings):
     test_loader: DataloadConfig = Field(default_factory=DataloadConfig)
     device: str = "cuda" if torch.cuda.is_available() else "cpu"
     lr: float = 1e-4
+    weight_decay: float = 1e-4
     epochs: int = 20
     log_interval: int = 10
     log_dir: Path = Path("runs")
