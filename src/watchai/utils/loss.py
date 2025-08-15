@@ -1,11 +1,11 @@
-from typing import Callable
+import torch.nn as nn
 
-
-class LossGroup:
+class LossGroup(nn.Module):
     def __init__(
-        self, losses: dict[str, Callable], weight: dict[str, float] | None = None
+        self, losses: dict[str, nn.Module], weight: dict[str, float] | None = None
     ) -> None:
-        self.losses = losses
+        super().__init__()
+        self.losses = nn.ModuleDict(losses)
         self.weight = weight or {}
 
     def __call__(self, *args, **kwargs):

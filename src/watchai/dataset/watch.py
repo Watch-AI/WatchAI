@@ -30,8 +30,8 @@ class WatchSet(BaseDataset):
         log.info("Generating split: %s.", self.split)
 
         df = get_dataset_table(self.root)
-        mids = df.groupby(["brand", "model"]).ngroup()
-        bids = df.groupby(["brand"]).ngroup()
+        mids = df["mids"]
+        bids = df["bids"]
         self.num_classes = (mids.max() + 1, bids.max() + 1)
 
         def _set_path_labels(cond):
@@ -44,11 +44,9 @@ class WatchSet(BaseDataset):
             case "train":
                 _set_path_labels(df["cate"] == CATE.categories[0])
             case "test":
-                _set_path_labels(df["cate"] == CATE.categories[1])
-                unseen = set(self.labels[:, 0]) - set(
-                    mids[df["cate"] == CATE.categories[0]]
-                )
-                valid = ~np.isin(self.labels[:, 0], list(unseen))
+                _set_path_labels(np.logical_and(df["cate"] == CATE.categories[1], df["mcnt"] == 1))
+                seen = set(self.labels[:, 0]).intersection(mids[df["cate"] == CATE.categories[0]])
+                valid = np.isin(self.labels[:, 0], list(seen))
                 self.labels = self.labels[valid]
                 self.paths = [p for p, c in zip(self.paths, valid) if c]
             case "train+test":
@@ -79,30 +77,35 @@ def get_dataset_table(root: str | PathLike) -> "pd.DataFrame":
             if not brand.is_dir():
                 log.debug(f"Skipping {brand} as it is not a directory.")
                 continue
-
-            for model in scandir(brand.path):
-                if not model.is_dir():
-                    log.debug(f"Skipping {model} as it is not a directory.")
-                    continue
-
-                model = Path(model)
-                for cate in CATE.categories:
-                    cate_dir = next(model.glob(f"{cate}*"), None)
-                    if cate_dir is None:
-                        log.debug(f"{model / cate} does not exist, skipping.")
-                        break  # 没有主图直接跳过，不想跳过就建一个文件或空文件夹
-
-                    if not cate_dir.is_dir():
-                        log.debug(f"{cate_dir} does not exist, skipping.")
+            
+            with scandir(brand.path) as e2:
+                for model in e2:
+                    if not model.is_dir():
+                        log.debug(f"Skipping {model} as it is not a directory.")
                         continue
 
-                    for img in cate_dir.glob("*.jpg"):
-                        collect["brand"].append(brand.name)
-                        collect["model"].append(model.name)
-                        collect["cate"].append(cate)
-                        collect["path"].append(img.absolute().as_posix())
+                    model = Path(model)
+                    for cate in CATE.categories:
+                        cate_dir = next(model.glob(f"{cate}*"), None)
+                        if cate_dir is None:
+                            log.debug(f"{model / cate} does not exist, skipping.")
+                            break  # 没有主图直接跳过，不想跳过就建一个文件或空文件夹
 
-    return pd.DataFrame(collect)
+                        if not cate_dir.is_dir():
+                            log.debug(f"{cate_dir} does not exist, skipping.")
+                            continue
+
+                        for img in cate_dir.glob("*.jpg"):
+                            collect["brand"].append(brand.name)
+                            collect["model"].append(model.name)
+                            collect["cate"].append(cate)
+                            collect["path"].append(img.absolute().as_posix())
+
+    df = pd.DataFrame(collect)
+    df["bids"] = df.groupby(["brand"]).ngroup()
+    df["mids"] = df.groupby(["brand", "model"]).ngroup()
+    df["mcnt"] = df.groupby(["brand", "model", "cate"])["path"].transform('size')
+    return df
 
 
 if __name__ == "__main__":

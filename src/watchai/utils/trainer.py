@@ -19,7 +19,7 @@ class HierchicalMetricLossOnly(MetricLossOnly):
         collate_fn=None,
         lr_schedulers=None,
         gradient_clippers=None,
-        freeze_these=...,
+        freeze_these=(),
         freeze_trunk_batchnorm=False,
         loss_hierarchy_level: dict[str, int] | None = None,
         dataloader_num_workers=2,
