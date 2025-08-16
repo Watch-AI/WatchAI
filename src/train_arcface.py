@@ -1,11 +1,9 @@
 from pathlib import Path
 
-import albumentations as A
-import numpy as np
 import pytorch_metric_learning.utils.logging_presets as LP
 import torch
 import torch.nn as nn
-from pytorch_metric_learning import distances, losses, miners
+from pytorch_metric_learning import distances, losses, samplers
 from pytorch_metric_learning.testers import WithSameParentLabelTester
 from pytorch_metric_learning.utils.accuracy_calculator import AccuracyCalculator
 from pytorch_metric_learning.utils.inference import CustomKNN
@@ -13,7 +11,6 @@ from torch.optim.lr_scheduler import CosineAnnealingLR
 from torchvision.transforms import v2 as T
 
 from watchai.dataset import WatchSet
-from watchai.dataset.transforms import RandomPerspective
 from watchai.models.backbone import SwinEmbedder
 from watchai.settings import Config
 from watchai.utils.train_utils import count_parameters, make_exp_name, print_train_info
@@ -25,31 +22,20 @@ def main():
     model = SwinEmbedder(
         emb_dim=config.emb_dim,
         model_name=config.model_name,
-        checkpoint_path="model/convnextv2_base.fcmae_ft_in22k_in1k_384.bin",
+        checkpoint_path="model/convnextv2_tiny.fcmae_ft_in22k_in1k_384.bin",
     ).to(config.device)
 
     count_parameters(model)
 
     # -------------------- 数据 --------------------
-    albumentation = [
-        A.Blur(p=0.01),
-        A.MedianBlur(p=0.01),
-        A.CLAHE(p=0.01),
-        A.RandomBrightnessContrast(p=0.0),
-        A.ImageCompression(quality_range=(75, 100), p=0.0),
-    ]
-
     test_transform = model.desired_transform()
     train_transform = T.Compose(
         [
-            *test_transform.transforms[:2],
-            T.RGB(),
-            np.array,
-            lambda img, c=A.Compose(albumentation): c(image=img)["image"],
-            T.ToTensor(),
-            RandomPerspective(**config.perspective.model_dump()),
+            *test_transform.transforms[:-1],
+            T.RandomAffine(**config.perspective.model_dump()),
             T.RandomVerticalFlip(),
             T.RandomHorizontalFlip(),
+            test_transform.transforms[-1],
         ]
     )
 
@@ -60,15 +46,15 @@ def main():
         root=config.data_root, download=False, transform=test_transform, split="test"
     )
     sampler = None
-    # HierarchicalSampler(
-    #     labels,
-    #     config.train_loader.batch_size,
-    #     samples_per_class=1,
-    #     super_classes_per_batch=4,
-    #     batches_per_super_tuple=config.train_loader.batch_size // 32,
-    #     outer_label=0,
-    #     inner_label=1,
-    # )
+    samplers.HierarchicalSampler(
+        train_dataset.labels,
+        config.train_loader.batch_size,
+        samples_per_class=1,
+        super_classes_per_batch=4,
+        batches_per_super_tuple=config.train_loader.batch_size // 32,
+        outer_label=0,
+        inner_label=1,
+    )
 
     log_root = config.log_dir / make_exp_name()
     record_keeper, _, _ = LP.get_record_keeper(log_root / "record", log_root)
@@ -103,6 +89,7 @@ def main():
     schedulers = {
         "trunk_scheduler_by_epoch": CosineAnnealingLR(trunk_optimizer, config.epochs, 0.01 * config.lr),
         "embedder_scheduler_by_epoch": CosineAnnealingLR(embed_optimizer, config.epochs, 0.01 * config.lr),
+        "metric_loss_scheduler_by_epoch": CosineAnnealingLR(loss_optimizer, config.epochs, 0.01 * config.lr),
     }
     # optimizers = {"trunk_optimizer": optimizer}
 
@@ -137,6 +124,7 @@ def main():
         lr_schedulers=schedulers,
         # freeze_these=("trunk",),
         # freeze_trunk_batchnorm=True,
+        loss_weights=dict(arcface_loss=0.5, circle_loss=0.5),
         dataloader_num_workers=config.train_loader.num_workers,
         loss_hierarchy_level=dict(arcface_loss=1, circle_loss=0),
         end_of_iteration_hook=hooks.end_of_iteration_hook,
