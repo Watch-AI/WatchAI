@@ -25,7 +25,7 @@ def main():
     model = SwinEmbedder(
         emb_dim=config.emb_dim,
         model_name=config.model_name,
-        checkpoint_path="model/swin_tiny_patch4_window7_224_ms_in1k.pth",
+        checkpoint_path="model/convnextv2_base.fcmae_ft_in22k_in1k_384.bin",
     ).to(config.device)
 
     count_parameters(model)

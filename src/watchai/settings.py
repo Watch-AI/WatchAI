@@ -26,7 +26,7 @@ class Config(BaseSettings):
         env_prefix="WATCHAI_",
     )
 
-    model_name: str = "swin_tiny_patch4_window7_224"
+    model_name: str = "convnextv2_base.fcmae_ft_in22k_in1k_384"
     emb_dim: int = 256
     train_loader: DataloadConfig = Field(default_factory=DataloadConfig)
     test_loader: DataloadConfig = Field(default_factory=DataloadConfig)
