@@ -10,11 +10,28 @@ from pytorch_metric_learning.utils.inference import CustomKNN
 from torch.optim.lr_scheduler import CosineAnnealingLR
 from torchvision.transforms import v2 as T
 
-from watchai.dataset import WatchSet
+from watchai.dataset import WatchSet, augwrapper
 from watchai.models.backbone import SwinEmbedder
 from watchai.settings import Config
 from watchai.utils.train_utils import count_parameters, make_exp_name, print_train_info
 from watchai.utils.trainer import HierchicalMetricLossOnly
+
+
+def get_simclr_pipeline_transform(size: int | tuple[int, int], s: float = 1):
+    """Return a set of data augmentation transformations as described in the SimCLR paper."""
+    size = (size, size) if isinstance(size, (int, float)) else size
+    color_jitter = T.ColorJitter(0.8 * s, 0.8 * s, 0.8 * s, 0.2 * s)
+    data_transforms = T.Compose(
+        [
+            T.RandomResizedCrop(size=size),
+            T.RandomHorizontalFlip(),
+            T.RandomApply([color_jitter], p=0.8),
+            T.RandomGrayscale(p=0.2),
+            T.GaussianBlur(kernel_size=(int(0.1 * size[0]), int(0.1 * size[1]))),
+            T.ToTensor(),
+        ]
+    )
+    return data_transforms
 
 
 def main():
@@ -29,31 +46,27 @@ def main():
 
     # -------------------- 数据 --------------------
     test_transform = model.desired_transform()
-    train_transform = T.Compose(
-        [
-            *test_transform.transforms[:-1],
-            T.RandomAffine(**config.perspective.model_dump()),
-            T.RandomVerticalFlip(),
-            T.RandomHorizontalFlip(),
-            test_transform.transforms[-1],
-        ]
+    train_transform = test_transform
+    pos_transform = get_simclr_pipeline_transform(
+        getattr(train_transform.transforms[0], "size"), config.simclr.s
     )
 
-    train_dataset = WatchSet(
-        root=config.data_root, download=False, transform=train_transform, split="train"
+    train_dataset = augwrapper(
+        WatchSet(
+            root=config.data_root,
+            download=False,
+            transform=train_transform,
+            split="train",
+        ),
+        transform=pos_transform,
     )
     val_dataset = WatchSet(
         root=config.data_root, download=False, transform=test_transform, split="test"
     )
-    sampler = None
-    samplers.HierarchicalSampler(
-        train_dataset.labels,
-        config.train_loader.batch_size,
-        samples_per_class=1,
-        super_classes_per_batch=4,
-        batches_per_super_tuple=config.train_loader.batch_size // 32,
-        outer_label=0,
-        inner_label=1,
+    assert isinstance(train_dataset.dataset, WatchSet)
+
+    sampler = samplers.MPerClassSampler(
+        train_dataset.labels, m=2, batch_size=config.train_loader.batch_size
     )
 
     log_root = config.log_dir / make_exp_name()
@@ -65,18 +78,22 @@ def main():
     # -------------------- 损失函数 --------------------
     # coarse loss
     arcface_loss = losses.ArcFaceLoss(
-        num_classes=train_dataset.num_classes[1], embedding_size=config.emb_dim
+        num_classes=train_dataset.dataset.num_classes[1], embedding_size=config.emb_dim
     ).to(config.device)
-    setattr(arcface_loss, "label_hierarchy_level", 1)
 
     # fine-grained loss
     circle_loss = losses.CircleLoss().to(config.device)
-    setattr(arcface_loss, "label_hierarchy_level", 0)
 
     loss_funcs = dict(arcface_loss=arcface_loss, circle_loss=circle_loss)
 
-    trunk_optimizer = torch.optim.Adam(model.backbone.parameters(), lr=0.1 * config.lr, weight_decay=config.weight_decay)
-    embed_optimizer = torch.optim.Adam(model.embedding.parameters(), lr=config.lr, weight_decay=config.weight_decay)
+    trunk_optimizer = torch.optim.Adam(
+        model.backbone.parameters(),
+        lr=0.1 * config.lr,
+        weight_decay=config.weight_decay,
+    )
+    embed_optimizer = torch.optim.Adam(
+        model.embedding.parameters(), lr=config.lr, weight_decay=config.weight_decay
+    )
     loss_optimizer = torch.optim.Adam(arcface_loss.parameters(), lr=config.lr)
 
     models = {"trunk": model.backbone, "embedder": model.embedding}
@@ -87,9 +104,15 @@ def main():
         "metric_loss_optimizer": loss_optimizer,
     }
     schedulers = {
-        "trunk_scheduler_by_epoch": CosineAnnealingLR(trunk_optimizer, config.epochs, 0.01 * config.lr),
-        "embedder_scheduler_by_epoch": CosineAnnealingLR(embed_optimizer, config.epochs, 0.01 * config.lr),
-        "metric_loss_scheduler_by_epoch": CosineAnnealingLR(loss_optimizer, config.epochs, 0.01 * config.lr),
+        "trunk_scheduler_by_epoch": CosineAnnealingLR(
+            trunk_optimizer, config.epochs, 0.01 * config.lr
+        ),
+        "embedder_scheduler_by_epoch": CosineAnnealingLR(
+            embed_optimizer, config.epochs, 0.01 * config.lr
+        ),
+        "metric_loss_scheduler_by_epoch": CosineAnnealingLR(
+            loss_optimizer, config.epochs, 0.01 * config.lr
+        ),
     }
     # optimizers = {"trunk_optimizer": optimizer}
 
@@ -124,7 +147,7 @@ def main():
         lr_schedulers=schedulers,
         # freeze_these=("trunk",),
         # freeze_trunk_batchnorm=True,
-        loss_weights=dict(arcface_loss=0.5, circle_loss=0.5),
+        loss_weights=dict(arcface_loss=0.2, circle_loss=0.8),
         dataloader_num_workers=config.train_loader.num_workers,
         loss_hierarchy_level=dict(arcface_loss=1, circle_loss=0),
         end_of_iteration_hook=hooks.end_of_iteration_hook,

@@ -12,6 +12,10 @@ class PerspectiveConfig(BaseSettings):
     scale: tuple[float, float] = 0.5, 1.0
     shear: float = 0.0
 
+class SimCLRConfig(BaseSettings):
+    size: int = 1
+    s: float = 1
+
 
 class DataloadConfig(BaseSettings):
     batch_size: int = 128
@@ -36,4 +40,5 @@ class Config(BaseSettings):
     log_interval: int = 10
     log_dir: Path = Path("runs")
     data_root: DirectoryPath = Path("data/raw")
-    perspective: PerspectiveConfig = Field(default_factory=PerspectiveConfig)
+    # perspective: PerspectiveConfig = Field(default_factory=PerspectiveConfig)
+    simclr: SimCLRConfig = Field(default_factory=SimCLRConfig)
