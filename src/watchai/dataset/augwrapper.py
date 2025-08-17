@@ -42,7 +42,7 @@ class augwrapper(BaseDataset):
 
     def __getitem__(self, idx):
         if idx & 1:
-            img, label = super().__getitem__(idx >> 1)
+            img, label = self.dataset[idx >> 1]
             return self.transform(img), label
         else:
-            return super().__getitem__(idx >> 1)
+            return self.dataset[idx >> 1]

@@ -67,7 +67,9 @@ def main():
     assert isinstance(train_dataset.dataset, WatchSet)
 
     sampler = samplers.MPerClassSampler(
-        train_dataset.labels, m=2, batch_size=config.train_loader.batch_size
+        train_dataset.labels[:, 0].tolist(),
+        m=2,
+        batch_size=config.train_loader.batch_size,
     )
 
     log_root = config.log_dir / make_exp_name()
