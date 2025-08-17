@@ -21,13 +21,14 @@ def get_simclr_pipeline_transform(size: int | tuple[int, int], s: float = 1):
     """Return a set of data augmentation transformations as described in the SimCLR paper."""
     size = (size, size) if isinstance(size, (int, float)) else size
     color_jitter = T.ColorJitter(0.8 * s, 0.8 * s, 0.8 * s, 0.2 * s)
+    kernel_size = lambda size: int(0.05 * size) * 2 + 1
     data_transforms = T.Compose(
         [
             T.RandomResizedCrop(size=size),
             T.RandomHorizontalFlip(),
             T.RandomApply([color_jitter], p=0.8),
             T.RandomGrayscale(p=0.2),
-            T.GaussianBlur(kernel_size=(int(0.1 * size[0]), int(0.1 * size[1]))),
+            T.GaussianBlur(kernel_size=(kernel_size(size[0]), kernel_size(size[1]))),
             T.ToTensor(),
         ]
     )

@@ -15,8 +15,11 @@ class augwrapper(BaseDataset):
         self.dataset = dataset
         self.transform = transform
 
-        self.generate_split = self.dataset.generate_split  # type: ignore
-        self.download_and_remove = self.dataset.download_and_remove  # type: ignore
+    def generate_split(self):
+        return self.dataset.generate_split()
+
+    def download_and_remove(self):
+        return self.dataset.download_and_remove()
 
     def __len__(self):
         return super().__len__() << 1

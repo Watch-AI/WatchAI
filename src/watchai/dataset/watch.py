@@ -23,10 +23,10 @@ class WatchSet(BaseDataset):
     paths: list[str]
     labels: np.ndarray  # hierarchical, coarse to fine
 
-    def download_and_remove(self):  # type: ignore
+    def download_and_remove(self):
         Path(self.root).symlink_to("/mnt/watchAI", True)
 
-    def generate_split(self):  # type: ignore
+    def generate_split(self):
         log.info("Generating split: %s.", self.split)
 
         df = get_dataset_table(self.root)
@@ -44,8 +44,12 @@ class WatchSet(BaseDataset):
             case "train":
                 _set_path_labels(df["cate"] == CATE.categories[0])
             case "test":
-                _set_path_labels(np.logical_and(df["cate"] == CATE.categories[1], df["mcnt"] == 1))
-                seen = set(self.labels[:, 0]).intersection(mids[df["cate"] == CATE.categories[0]])
+                _set_path_labels(
+                    np.logical_and(df["cate"] == CATE.categories[1], df["mcnt"] == 1)
+                )
+                seen = set(self.labels[:, 0]).intersection(
+                    mids[df["cate"] == CATE.categories[0]]
+                )
                 valid = np.isin(self.labels[:, 0], list(seen))
                 self.labels = self.labels[valid]
                 self.paths = [p for p, c in zip(self.paths, valid) if c]
@@ -77,7 +81,7 @@ def get_dataset_table(root: str | PathLike) -> "pd.DataFrame":
             if not brand.is_dir():
                 log.debug(f"Skipping {brand} as it is not a directory.")
                 continue
-            
+
             with scandir(brand.path) as e2:
                 for model in e2:
                     if not model.is_dir():
@@ -104,7 +108,7 @@ def get_dataset_table(root: str | PathLike) -> "pd.DataFrame":
     df = pd.DataFrame(collect)
     df["bids"] = df.groupby(["brand"]).ngroup()
     df["mids"] = df.groupby(["brand", "model"]).ngroup()
-    df["mcnt"] = df.groupby(["brand", "model", "cate"])["path"].transform('size')
+    df["mcnt"] = df.groupby(["brand", "model", "cate"])["path"].transform("size")
     return df
 
 
