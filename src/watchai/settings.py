@@ -19,7 +19,7 @@ class SimCLRConfig(BaseSettings):
 
 class DataloadConfig(BaseSettings):
     batch_size: int = 128
-    num_workers: int = 4
+    num_workers: int = 32
 
 
 class Config(BaseSettings):

@@ -135,7 +135,7 @@ def main():
         ),
         end_of_testing_hook=hooks.end_of_testing_hook,
     )
-    dataset_dict = {"train": train_dataset, "val": val_dataset}
+    dataset_dict = {"train": train_dataset.dataset, "val": val_dataset}
     end_of_epoch_hook = hooks.end_of_epoch_hook(
         tester, dataset_dict, model_folder, splits_to_eval=[("val", ["train"])]
     )

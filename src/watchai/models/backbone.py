@@ -23,7 +23,7 @@ class SwinEmbedder(nn.Module):
 
         self.backbone = timm.create_model(
             model_name,
-            pretrained=True,
+            pretrained=pretrained_cfg_overlay is not None,
             num_classes=0,
             pretrained_cfg_overlay=pretrained_cfg_overlay,
         )
@@ -61,3 +61,7 @@ class SwinEmbedder(nn.Module):
         assert isinstance(T, ComposeV1)
         # since some images are L mode, we'd better add a ToRGB transform
         return Compose([*T.transforms[:-1], RGB(), T.transforms[-1]])
+
+    def load_ckpts(self, trunk_path, embedder_path):
+        self.backbone.load_state_dict(torch.load(trunk_path, weights_only=True), strict=False)
+        self.embedding.load_state_dict(torch.load(embedder_path, weights_only=True))

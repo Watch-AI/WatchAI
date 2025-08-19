@@ -1,0 +1,31 @@
+[project]
+name = "watchai-server"
+version = "0.1.0"
+description = "Server of WatchAI, built with gradio."
+readme = "README.md"
+authors = [
+    { name = "JamzumSum", email = "22952836+JamzumSum@users.noreply.github.com" }
+]
+requires-python = ">=3.10"
+dependencies = ["gradio", "pandas"]
+
+[project.scripts]
+watchai-server = "watchai_server:main"
+
+[project.optional-dependencies]
+cpu = ["faiss-cpu"]
+cu11 = ["faiss-gpu-cu11"]
+cu12 = ["faiss-gpu-cu12"]
+
+[build-system]
+requires = ["uv_build>=0.8.8,<0.9.0"]
+build-backend = "uv_build"
+
+[tool.uv]
+conflicts = [
+    [
+      { extra = "cpu" },
+      { extra = "cu11" },
+      { extra = "cu12" },
+    ],
+]
