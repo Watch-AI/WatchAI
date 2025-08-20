@@ -20,3 +20,4 @@ archive
 *.pth
 
 data
+src/watchai/dataset/

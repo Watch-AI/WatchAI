@@ -60,9 +60,10 @@ class WatchAIApp:
         dist, idx = self.im.get_nearest_neighbors(it, topk)
         dist = dist.cpu().squeeze(0).numpy()
         idx = idx.cpu().squeeze(0).numpy()
-        return pd.DataFrame(
-            dict(brand=self.brand[idx], model=self.model[idx], distances=dist)
-        )
+        return [
+            dict(brand=str(self.brand[i]), model=str(self.model[i]), dist=float(d))
+            for i, d in zip(idx, dist)
+        ]
 
     __call__ = topk
 
@@ -73,9 +74,7 @@ if __name__ == "__main__":
     demo = gr.Interface(
         fn=app.topk,
         inputs=[gr.Image(type="pil"), gr.Number(1, minimum=1, maximum=100, step=1)],
-        outputs=gr.DataFrame(
-            headers=["brand", "model"], col_count=2, show_row_numbers=True
-        ),
+        outputs=gr.JSON(),
         title="WatchAI",
         description="demo web app of WatchAI",
         api_name=None,
