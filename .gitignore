@@ -21,3 +21,11 @@ archive
 
 data
 src/watchai/dataset/
+.venv/
+data/
+runs/
+out/
+.ruff_cache/
+.pytest_cache/
+tmp/
+.vscode/
