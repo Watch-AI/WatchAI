@@ -21,11 +21,13 @@ def get_simclr_pipeline_transform(size: int | tuple[int, int], s: float = 1):
     """Return a set of data augmentation transformations as described in the SimCLR paper."""
     size = (size, size) if isinstance(size, (int, float)) else size
     color_jitter = T.ColorJitter(0.8 * s, 0.8 * s, 0.8 * s, 0.2 * s)
-    kernel_size = lambda size: int(0.05 * size) * 2 + 1
+    rand_affine = T.RandomAffine(**config.perspective.model_dump())
+    kernel_size = lambda size: int(0.05 * size) * 2 + 1  # noqa: E731
     data_transforms = T.Compose(
         [
             T.RandomResizedCrop(size=size),
             T.RandomHorizontalFlip(),
+            T.RandomApply([rand_affine], p=0.5),
             T.RandomApply([color_jitter], p=0.8),
             T.RandomGrayscale(p=0.2),
             T.GaussianBlur(kernel_size=(kernel_size(size[0]), kernel_size(size[1]))),
@@ -86,21 +88,24 @@ def main():
 
     # fine-grained loss
     circle_loss = losses.CircleLoss().to(config.device)
+    if config.use_dp:
+        circle_loss = nn.DataParallel(circle_loss)
 
     loss_funcs = dict(arcface_loss=arcface_loss, circle_loss=circle_loss)
 
+    models = {"trunk": model.backbone, "embedder": model.embedding}
+    if config.use_dp:
+        models = {k: nn.DataParallel(v) for k, v in models.items()}
+
     trunk_optimizer = torch.optim.Adam(
-        model.backbone.parameters(),
+        models["trunk"].parameters(),
         lr=0.1 * config.lr,
         weight_decay=config.weight_decay,
     )
     embed_optimizer = torch.optim.Adam(
-        model.embedding.parameters(), lr=config.lr, weight_decay=config.weight_decay
+        models["embedder"].parameters(), lr=config.lr, weight_decay=config.weight_decay
     )
     loss_optimizer = torch.optim.Adam(arcface_loss.parameters(), lr=config.lr)
-
-    models = {"trunk": model.backbone, "embedder": model.embedding}
-    # models = {"trunk": model}
     optimizers = {
         "trunk_optimizer": trunk_optimizer,
         "embedder_optimizer": embed_optimizer,

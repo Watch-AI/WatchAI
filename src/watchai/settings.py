@@ -7,10 +7,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # -------------------- 配置 --------------------
 class PerspectiveConfig(BaseSettings):
-    degrees: float = 0.0
-    translate: tuple[float, float] = 0.1, 0.1
+    degrees: float = 180.0
+    translate: tuple[float, float] = 0.05, 0.05
     scale: tuple[float, float] = 0.5, 1.0
-    shear: float = 0.0
+    shear: float = 30.0
+
 
 class SimCLRConfig(BaseSettings):
     size: int = 1
@@ -40,5 +41,6 @@ class Config(BaseSettings):
     log_interval: int = 10
     log_dir: Path = Path("runs")
     data_root: DirectoryPath = Path("data/raw")
-    # perspective: PerspectiveConfig = Field(default_factory=PerspectiveConfig)
+    perspective: PerspectiveConfig = Field(default_factory=PerspectiveConfig)
     simclr: SimCLRConfig = Field(default_factory=SimCLRConfig)
+    use_dp: bool = False
