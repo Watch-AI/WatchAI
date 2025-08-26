@@ -18,6 +18,7 @@ archive
 .env
 
 *.pth
+*.ts
 
 data
 src/watchai/dataset/
