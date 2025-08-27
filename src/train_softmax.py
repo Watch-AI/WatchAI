@@ -70,7 +70,7 @@ def main():
     assert isinstance(train_dataset.dataset, WatchSet)
 
     sampler = samplers.MPerClassSampler(
-        train_dataset.labels[:, 0].tolist(),
+        train_dataset.labels[:, 0].tolist(),  # type: ignore
         m=2,
         batch_size=config.train_loader.batch_size,
     )
@@ -83,16 +83,14 @@ def main():
 
     # -------------------- 损失函数 --------------------
     # coarse loss
-    arcface_loss = losses.ArcFaceLoss(
-        num_classes=train_dataset.dataset.num_classes[1], embedding_size=config.emb_dim
-    ).to(config.device)
+    ce_loss = nn.CrossEntropyLoss().to(config.device)
 
     # fine-grained loss
     circle_loss = losses.CircleLoss().to(config.device)
     if config.use_dp:
         circle_loss = nn.DataParallel(circle_loss)
 
-    loss_funcs = dict(classifier_loss=arcface_loss, metric_loss=circle_loss)
+    loss_funcs = dict(classifier_loss=ce_loss, metric_loss=circle_loss)
 
     models = {
         "trunk": model.backbone,
@@ -110,14 +108,12 @@ def main():
     embed_optimizer = torch.optim.Adam(
         models["embedder"].parameters(), lr=config.lr, weight_decay=config.weight_decay
     )
-    loss_optimizer = torch.optim.Adam(arcface_loss.parameters(), lr=config.lr)
     classifier_optimizer = torch.optim.AdamW(
         model.classifier.parameters(), lr=config.lr
     )
     optimizers = {
         "trunk_optimizer": trunk_optimizer,
         "embedder_optimizer": embed_optimizer,
-        "metric_loss_optimizer": loss_optimizer,
         "classifier_optimizer": classifier_optimizer,
     }
     schedulers = {
@@ -126,9 +122,6 @@ def main():
         ),
         "embedder_scheduler_by_epoch": CosineAnnealingLR(
             embed_optimizer, config.epochs, 0.01 * config.lr
-        ),
-        "metric_loss_scheduler_by_epoch": CosineAnnealingLR(
-            loss_optimizer, config.epochs, 0.01 * config.lr
         ),
         "classifier_scheduler_by_epoch": CosineAnnealingLR(
             classifier_optimizer, config.epochs, 0.01 * config.lr
