@@ -37,8 +37,8 @@ class TestConfig(BaseSettings):
 
 
 def main():
-    trunk_path = config.ckpt_dir / "trunk_best17.pth"
-    embedder_path = config.ckpt_dir / "embedder_best17.pth"
+    trunk_path = config.ckpt_dir / "trunk_best4.pth"
+    embedder_path = config.ckpt_dir / "embedder_best4.pth"
     model = SwinEmbedder(config.model_name, config.emb_dim)
     model.load_ckpts(trunk_path, embedder_path)
 

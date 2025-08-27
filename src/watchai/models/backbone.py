@@ -12,6 +12,7 @@ class SwinEmbedder(nn.Module):
         self,
         model_name: str,
         emb_dim: int = 512,
+        num_classes: int | None = None,
         checkpoint_path: str | None = None,
     ):
         super().__init__()
@@ -49,6 +50,11 @@ class SwinEmbedder(nn.Module):
         else:
             self.embedding = nn.Identity()
 
+        if num_classes:
+            self.classifier = nn.Linear(emb_dim, num_classes)
+        else:
+            self.classifier = nn.Identity()
+
     def forward(self, x):
         x = self.backbone(x)  # (B, C)
         # print("Input shape to SwinEmbedder:", x.shape)   # 应该为 [B, C, H, W]
@@ -63,5 +69,7 @@ class SwinEmbedder(nn.Module):
         return Compose([*T.transforms[:-1], RGB(), T.transforms[-1]])
 
     def load_ckpts(self, trunk_path, embedder_path):
-        self.backbone.load_state_dict(torch.load(trunk_path, weights_only=True), strict=False)
+        self.backbone.load_state_dict(
+            torch.load(trunk_path, weights_only=True), strict=False
+        )
         self.embedding.load_state_dict(torch.load(embedder_path, weights_only=True))

@@ -9,6 +9,8 @@ from pytorch_metric_learning.utils.inference import InferenceModel, MatchFinder
 from ultralytics.models.fastsam import FastSAM
 from ultralytics.engine.results import Results
 import PIL.Image as image
+from gradio.components.image_editor import EditorValue
+from pathlib import Path
 
 from watchai.models.backbone import SwinEmbedder
 
@@ -37,8 +39,8 @@ class WatchAIApp:
         self.config = config
         # load model
         self.sam = FastSAM("model/FastSAM-x.pt").to(config.device)
-        trunk_path = config.ckpt_dir / "trunk_best17.pth"  # TODO
-        embedder_path = config.ckpt_dir / "embedder_best17.pth"
+        trunk_path = config.ckpt_dir / "trunk_best4.pth"  # TODO
+        embedder_path = config.ckpt_dir / "embedder_best4.pth"
         model = SwinEmbedder(config.model_name, config.emb_dim)
         model.load_ckpts(trunk_path, embedder_path)
         self.im = InferenceModel(
@@ -58,13 +60,18 @@ class WatchAIApp:
         self.model = table["model"].to_numpy()
         self.path = table["path"].to_numpy()
 
-    def detect(self, im: image.Image):
+    def detect(self, ev: EditorValue):
+        print(ev)
+        im = ev["background"]
+        assert isinstance(im, image.Image)
+
         point_results: list[Results] = self.sam(
             im, points=[im.width / 2, im.height / 2], conf=0.25, imgsz=640
         )
         result = point_results[0]
         if result.boxes is None:
             return im
+        result.plot(show=False, save=True, filename=(Path("out/app") / Path(result.path).name).as_posix())
         bbox = (
             result.boxes.xyxy
             if isinstance(result.boxes.xyxy, np.ndarray)
@@ -74,12 +81,12 @@ class WatchAIApp:
         y1_union = bbox[:, 1].min()
         x2_union = bbox[:, 2].max()
         y2_union = bbox[:, 3].max()
-        return im.crop((x1_union, y1_union, x2_union, y2_union))
+        return im.crop((x1_union, y1_union, x2_union, y2_union)).convert("RGB")
 
-    def match(self, img: image.Image):
+    def match(self, img: EditorValue):
         return self.topk(img, 1)[0]
 
-    def topk(self, img: image.Image, topk: int = 10):
+    def topk(self, img: EditorValue, topk: int = 10):
         it = self.transform(self.detect(img)).unsqueeze(0)
         dist, idx = self.im.get_nearest_neighbors(it, topk)
         dist = dist.cpu().squeeze(0).numpy()
@@ -96,7 +103,10 @@ class WatchAIApp:
                 ]
             case gr.Gallery:
                 return [
-                    (image.open(str(self.path[i])), f"{self.brand[i]}/{self.model[i]} ({d:.4f})")
+                    (
+                        image.open(str(self.path[i])),
+                        f"{self.brand[i]}/{self.model[i]} ({d:.4f})",
+                    )
                     for i, d in zip(idx, dist)
                 ]
             case _:
@@ -110,7 +120,7 @@ if __name__ == "__main__":
     app = WatchAIApp(config)
     demo = gr.Interface(
         fn=app.topk,
-        inputs=[gr.Image(type="pil", height=420), gr.Slider(1, 100, 10, step=1)],
+        inputs=[gr.ImageEditor(type="pil", height=420), gr.Slider(1, 100, 10, step=1)],
         outputs=OUTPUT_BLOCK(),
         title="WatchAI",
         description="demo web app of WatchAI",
