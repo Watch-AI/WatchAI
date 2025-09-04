@@ -1,0 +1,97 @@
+import logging
+from collections import defaultdict
+from os import PathLike
+from pathlib import Path
+
+import pandas as pd
+from pytorch_metric_learning.datasets import BaseDataset
+
+log = logging.getLogger(__name__)
+
+
+CATE = pd.CategoricalDtype(["主图", "官方图"])
+
+
+class WatchSet(BaseDataset):
+    """
+    A dataset class for the Watch dataset, inheriting from BaseDataset.
+    This class is used to handle the Watch dataset for metric learning tasks.
+    """
+
+    paths: list[str]
+    labels: list[int]
+
+    def download_and_remove(self):
+        Path(self.root).symlink_to("/mnt/watchAI", True)
+
+    def generate_split(self):
+        log.info("Generating split: %s.", self.split)
+
+        df = get_dataset_table(self.root)
+        train_df = df[df["cate"] == "主图"].reset_index(drop=True)
+        test_df = df[df["cate"] == "官方图"].reset_index(drop=True)
+
+        def _set_path_labels(_df: pd.DataFrame):
+            self.paths = _df["path"].tolist()
+            self.labels = _df.groupby(["brand", "model"]).ngroup().tolist()
+
+        match self.split:
+            case "train":
+                _set_path_labels(train_df)
+            case "test":
+                _set_path_labels(test_df)
+            case "train+test":
+                _set_path_labels(df)
+            case _:
+                raise ValueError(f"Unknown split: {self.split}")
+
+        log.info(
+            "Loaded %d images with %d ways.", len(self.paths), len(set(self.labels))
+        )
+
+
+def get_dataset_table(root: str | PathLike) -> "pd.DataFrame":
+    """
+    Returns a DataFrame containing the paths and labels of the Watch dataset.
+
+    :param root: The root directory of the Watch dataset.
+    :return: A DataFrame with columns 'brand', 'model' and 'path'.
+    """
+    root = Path(root)
+    collect = defaultdict(list)
+
+    for brand in root.iterdir():
+        if not brand.is_dir():
+            log.debug(f"Skipping {brand} as it is not a directory.")
+            continue
+
+        for model in brand.iterdir():
+            if not model.is_dir():
+                log.debug(f"Skipping {model} as it is not a directory.")
+                continue
+
+            for cate in CATE.categories:
+                cate_dir = next(model.glob(f"{cate}*"), None)
+                if cate_dir is None:
+                    log.debug(f"{model / cate} does not exist, skipping.")
+                    continue
+                if not cate_dir.is_dir():
+                    log.debug(f"{cate_dir} does not exist, skipping.")
+                    continue
+
+                for img in cate_dir.glob("*.jpg"):
+                    collect["brand"].append(brand.name)
+                    collect["model"].append(model.name)
+                    collect["cate"].append(cate)
+                    collect["path"].append(img.absolute().as_posix())
+
+    return pd.DataFrame(collect)
+
+
+if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.DEBUG,
+        format="%(asctime)s - %(levelname)s - %(message)s",
+    )
+    dataset = WatchSet("data/raw", download=False, split="test")
+    dataset.generate_split()
